@@ -13,4 +13,5 @@ urlpatterns = [
     path("api/v1/auth/", include("accounts.urls")),
     path("api/v1/rooms/", include("rooms.urls")),
     path("api/v1/", include("reservations.urls")),
+    path("", include("web.urls")),
 ]

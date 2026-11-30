@@ -1,0 +1,21 @@
+{% extends 'web/base.html' %}
+{% load static %}
+{% block title %}Quét QR check-in · Smart Campus{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-12 col-lg-8">
+  <div class="mb-4"><div class="eyebrow">DÀNH CHO NHÂN VIÊN</div><h1 class="h2 mb-1">Quét QR check-in</h1><p class="text-secondary mb-0">Dùng camera của thiết bị để quét vé sinh viên tại phòng.</p></div>
+  <div class="card campus-card p-4">
+    <div id="scannerAlert" class="alert d-none" role="alert" aria-live="polite"></div>
+    <div id="qrReader" class="mx-auto w-100" aria-label="Khung camera quét mã QR"></div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button class="btn btn-primary" id="startScanner" type="button">Bật camera</button>
+      <button class="btn btn-outline-secondary" id="stopScanner" type="button" disabled>Dừng camera</button>
+    </div>
+    <p class="small text-secondary mb-0 mt-3">Trình duyệt cần được cấp quyền camera. Dùng HTTPS hoặc localhost để bật camera.</p>
+  </div>
+</div></div>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="{% static 'web/js/checkin_scanner.js' %}"></script>
+{% endblock %}
