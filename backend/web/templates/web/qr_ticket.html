@@ -1,0 +1,19 @@
+{% extends 'web/base.html' %}
+{% load static %}
+{% block title %}Vé check-in QR · Smart Campus{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-12 col-lg-7">
+  <div class="mb-4"><div class="eyebrow">VÉ CHECK-IN</div><h1 class="h2 mb-1">Mã QR của bạn</h1><p class="text-secondary mb-0">Mã tự làm mới sau mỗi 30 giây và chỉ dùng được một lần.</p></div>
+  <div class="card campus-card ticket-card p-4 p-md-5 text-center">
+    <div id="qrAlert" class="alert d-none" role="alert"></div><div id="ticketQr" class="qr-canvas mx-auto mb-3" aria-label="Mã QR check-in"></div>
+    <div class="text-secondary small">Mã hết hạn sau</div><div class="display-6 fw-semibold text-primary" id="countdown">30</div>
+    <p class="small text-secondary mt-3 mb-0">Đưa mã này cho nhân viên hoặc kiosk quét tại phòng để check-in.</p>
+    <a class="btn btn-link mt-2" href="/my/">Quay lại lượt đặt</a>
+  </div>
+</div></div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script>window.RESERVATION_ID = {{ reservation_id }};</script>
+<script src="{% static 'web/js/qr_ticket.js' %}"></script>
+{% endblock %}

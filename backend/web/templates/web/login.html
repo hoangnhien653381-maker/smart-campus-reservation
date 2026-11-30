@@ -1,0 +1,24 @@
+{% extends 'web/base.html' %}
+{% load static %}
+{% block title %}Đăng nhập · Smart Campus{% endblock %}
+{% block content %}
+<div class="row justify-content-center align-items-center min-vh-50">
+  <div class="col-12 col-md-7 col-lg-5">
+    <section class="card campus-card p-4 p-md-5">
+      <div class="eyebrow mb-2">TÔN ĐỨC THẮNG UNIVERSITY</div>
+      <h1 class="h3 mb-2">Chào mừng bạn</h1>
+      <p class="text-secondary mb-4">Đăng nhập để tìm và đặt phòng học trong khuôn viên.</p>
+      <div id="loginAlert" class="alert alert-danger d-none" role="alert"></div>
+      <form id="loginForm">
+        <label for="username" class="form-label">Mã sinh viên hoặc tên tài khoản</label>
+        <input class="form-control mb-3" id="username" name="username" autocomplete="username" required>
+        <label for="password" class="form-label">Mật khẩu</label>
+        <input class="form-control mb-4" id="password" name="password" type="password" autocomplete="current-password" required>
+        <button class="btn btn-primary w-100" type="submit">Đăng nhập</button>
+      </form>
+      <p class="small text-secondary mt-4 mb-0">Demo sinh viên: 52200001 / Student@12345</p>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'web/js/login.js' %}"></script>{% endblock %}

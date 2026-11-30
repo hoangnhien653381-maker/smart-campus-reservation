@@ -1,0 +1,13 @@
+{% extends 'web/base.html' %}
+{% load static %}
+{% block title %}Báo cáo quản trị · Smart Campus{% endblock %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-3 mb-4">
+  <div><div class="eyebrow">TỔNG QUAN VẬN HÀNH</div><h1 class="h2 mb-1">Báo cáo quản trị</h1><p class="text-secondary mb-0">Tỷ lệ sử dụng phòng và các lượt đặt quá hạn check-in.</p></div>
+  <form id="reportFilter" class="d-flex flex-wrap align-items-end gap-2"><div><label for="fromDate" class="form-label mb-1">Từ ngày</label><input class="form-control" type="date" id="fromDate" required></div><div><label for="toDate" class="form-label mb-1">Đến ngày</label><input class="form-control" type="date" id="toDate" required></div><button class="btn btn-primary" type="submit">Xem báo cáo</button></form>
+</div>
+<div id="adminAlert" class="alert d-none" role="alert"></div>
+<section class="mb-4"><h2 class="h5 mb-3">Tỷ lệ lấp đầy theo phòng</h2><div class="card campus-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Phòng</th><th>Giờ đã đặt</th><th>Giờ khả dụng</th><th>Tỷ lệ lấp đầy</th></tr></thead><tbody id="occupancyRows"></tbody></table></div></div></section>
+<section><h2 class="h5 mb-3">Sinh viên có lượt quá hạn</h2><div class="card campus-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Mã sinh viên</th><th>Số lần vi phạm</th></tr></thead><tbody id="violationRows"></tbody></table></div></div></section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'web/js/admin_dashboard.js' %}"></script>{% endblock %}

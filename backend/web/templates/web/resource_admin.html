@@ -1,0 +1,23 @@
+{% extends 'web/base.html' %}
+{% load static %}
+{% block title %}Quản lý thiết bị · Smart Campus{% endblock %}
+{% block content %}
+<div class="mb-4"><div class="eyebrow">DÀNH CHO NHÂN VIÊN</div><h1 class="h2 mb-1">Quản lý thiết bị</h1><p class="text-secondary mb-0">Cập nhật tổng số lượng, số thiết bị hoạt động và trạng thái theo phòng.</p></div>
+<div id="resourceAdminAlert" class="alert d-none" role="alert" aria-live="polite"></div>
+<section class="card campus-card p-3 p-lg-4 mb-4" aria-labelledby="resourceFormTitle">
+  <h2 class="h5" id="resourceFormTitle">Thêm thiết bị</h2>
+  <form id="resourceForm" class="row g-3">
+    <input id="resourceId" type="hidden">
+    <div class="col-12 col-md-4"><label class="form-label" for="resourceRoom">Phòng</label><select class="form-select" id="resourceRoom" required></select></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="resourceName">Tên thiết bị</label><input class="form-control" id="resourceName" maxlength="100" required></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="resourceCategory">Danh mục</label><input class="form-control" id="resourceCategory" maxlength="80" required></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="resourceTotal">Tổng số lượng</label><input class="form-control" id="resourceTotal" type="number" min="0" max="32767" required></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="resourceOperational">Đang hoạt động</label><input class="form-control" id="resourceOperational" type="number" min="0" max="32767" required></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="resourceStatus">Trạng thái</label><select class="form-select" id="resourceStatus"><option value="AVAILABLE">Sẵn sàng</option><option value="MAINTENANCE">Bảo trì</option></select></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="resourceNotes">Ghi chú</label><input class="form-control" id="resourceNotes" maxlength="255"></div>
+    <div class="col-12 d-flex gap-2"><button class="btn btn-primary" id="saveResource" type="submit">Lưu thiết bị</button><button class="btn btn-light" id="cancelResourceEdit" type="button" hidden>Hủy sửa</button></div>
+  </form>
+</section>
+<section aria-labelledby="resourceListTitle"><h2 class="h5 mb-3" id="resourceListTitle">Danh sách thiết bị</h2><div class="card campus-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Phòng</th><th>Thiết bị</th><th>Hoạt động / tổng</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead><tbody id="resourceRows"></tbody></table></div></div></section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'web/js/resource_admin.js' %}"></script>{% endblock %}
