@@ -1,0 +1,10 @@
+[run]
+source =
+    reservations.rules
+    reservations.qr
+    reservations.services
+    reservations.models
+branch = True
+
+[report]
+show_missing = True
