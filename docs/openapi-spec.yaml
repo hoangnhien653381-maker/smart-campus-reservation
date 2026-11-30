@@ -1,0 +1,591 @@
+openapi: 3.1.0
+info:
+  title: Smart Campus Reservation API
+  version: 1.0.0
+  description: API cùng origin cho đặt phòng, thiết bị, QR check-in và báo cáo vận hành.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Môi trường demo Docker Compose
+tags:
+  - name: Authentication
+  - name: Rooms
+  - name: Reservations
+  - name: Check-in
+  - name: Notifications
+  - name: Administration
+paths:
+  /health:
+    get:
+      tags: [Authentication]
+      summary: Kiểm tra tiến trình web
+      servers:
+        - url: http://localhost:8000
+      security: []
+      responses:
+        '200':
+          description: Web server đang hoạt động
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: ok }
+              example: { status: ok }
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Đăng nhập và nhận JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, example: '52200001' }
+                password: { type: string, format: password, example: 'Student@12345' }
+      responses:
+        '200':
+          description: Cấp access token và refresh token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access, refresh, username, is_staff]
+                properties:
+                  access: { type: string }
+                  refresh: { type: string }
+                  username: { type: string }
+                  is_staff: { type: boolean }
+              example:
+                access: eyJ...
+                refresh: eyJ...
+                username: '52200001'
+                is_staff: false
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /rooms/available:
+    get:
+      tags: [Rooms]
+      summary: Tra cứu phòng và các slot theo giờ
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+          example: '2026-12-01'
+      responses:
+        '200':
+          description: Danh sách phòng cùng slot từ 07:00 tới 21:00
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  date: { type: string, format: date }
+                  rooms:
+                    type: array
+                    items: { $ref: '#/components/schemas/RoomAvailability' }
+              example:
+                date: '2026-12-01'
+                rooms:
+                  - id: 1
+                    name: Study Room A
+                    capacity: 4
+                    status: AVAILABLE
+                    resources:
+                      - id: 1
+                        room_id: 1
+                        room_name: Study Room A
+                        name: Projector
+                        category: Display
+                        total_quantity: 1
+                        operational_quantity: 1
+                        status: AVAILABLE
+                        notes: ''
+                        updated_at: '2026-11-26T10:30:00+07:00'
+                        available_by_slot: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+                    slots:
+                      - start_time: '2026-12-01T07:00:00+07:00'
+                        end_time: '2026-12-01T08:00:00+07:00'
+                        status: AVAILABLE
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /rooms/resources:
+    get:
+      tags: [Rooms]
+      summary: Tra cứu thiết bị theo phòng
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: room_id
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1 }
+          example: 1
+      responses:
+        '200':
+          description: Danh sách thiết bị, tồn kho và tình trạng hoạt động
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HardwareResource' }
+              example:
+                - id: 1
+                  room_id: 1
+                  room_name: Study Room A
+                  name: Projector
+                  category: Presentation
+                  total_quantity: 1
+                  operational_quantity: 1
+                  status: AVAILABLE
+                  notes: HDMI input
+                  updated_at: '2026-11-26T10:30:00+07:00'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Rooms]
+      summary: Thêm thiết bị (staff)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HardwareResourceWrite' }
+      responses:
+        '201':
+          description: Thiết bị đã được tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HardwareResource' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /rooms/resources/{id}:
+    patch:
+      tags: [Rooms]
+      summary: Cập nhật thiết bị (staff)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HardwareResourcePatch' }
+      responses:
+        '200':
+          description: Thiết bị đã được cập nhật
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HardwareResource' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /reservations:
+    post:
+      tags: [Reservations]
+      summary: Tạo lượt đặt phòng
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationCreate'
+            example:
+              room_id: 1
+              start_time: '2026-12-01T09:00:00+07:00'
+              end_time: '2026-12-01T11:00:00+07:00'
+              resources:
+                - { resource_id: 1, quantity: 1 }
+      responses:
+        '201':
+          description: Đặt phòng thành công
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+              example:
+                id: 42
+                room_id: 1
+                room_name: Study Room A
+                start_time: '2026-12-01T09:00:00+07:00'
+                end_time: '2026-12-01T11:00:00+07:00'
+                status: CONFIRMED
+                created_at: '2026-11-26T10:30:00+07:00'
+                resources:
+                  - { resource_id: 1, name: Projector, quantity: 1 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /reservations/me:
+    get:
+      tags: [Reservations]
+      summary: Liệt kê lượt đặt của người dùng hiện tại
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Mảng reservation thuộc tài khoản đã xác thực
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Reservation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reservations/{id}/cancel:
+    post:
+      tags: [Reservations]
+      summary: Hủy lượt đặt chưa check-in của chính người dùng
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ReservationId'
+      responses:
+        '200':
+          description: Reservation đã chuyển sang CANCELLED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /reservations/{id}/qr:
+    get:
+      tags: [Reservations]
+      summary: Cấp vé QR JWT dùng một lần cho reservation đã xác nhận
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ReservationId'
+      responses:
+        '200':
+          description: Token QR hết hạn sau 30 giây
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QRToken' }
+              example:
+                token: eyJ...
+                expires_at: '2026-11-26T10:30:30+07:00'
+                ttl_seconds: 30
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /checkin/qr:
+    post:
+      tags: [Check-in]
+      summary: Nhân viên quét vé QR để check-in cho sinh viên
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+            example: { token: eyJ... }
+      responses:
+        '200':
+          description: Reservation chuyển sang CHECKED_IN
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /notifications/me:
+    get:
+      tags: [Notifications]
+      summary: Lấy thông báo của tài khoản hiện tại
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Tối đa 20 thông báo gần nhất, số chưa đọc và chu kỳ polling
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationFeed' }
+              example:
+                unread_count: 1
+                poll_interval_seconds: 15
+                notifications:
+                  - id: 8
+                    reservation_id: 42
+                    kind: BOOKING_CONFIRMED
+                    title: Đặt phòng thành công
+                    message: Bạn đã đặt Study Room A thành công.
+                    created_at: '2026-11-26T10:30:00+07:00'
+                    read_at: null
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/{id}/read:
+    post:
+      tags: [Notifications]
+      summary: Đánh dấu thông báo của chính người dùng là đã đọc
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Trả về thông báo đã ghi nhận thời điểm đọc
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Notification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/reports:
+    get:
+      tags: [Administration]
+      summary: Báo cáo tỷ lệ lấp đầy và lượt quá hạn check-in
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Báo cáo chỉ dành cho tài khoản staff
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminReport' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ReservationId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    NotificationId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+  responses:
+    BadRequest:
+      description: Dữ liệu không hợp lệ
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { message: 'Thời điểm kết thúc phải sau thời điểm bắt đầu.', code: 400 } }
+    Unauthorized:
+      description: Thiếu hoặc JWT không hợp lệ
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { message: 'Authentication credentials were not provided.', code: 401 } }
+    Forbidden:
+      description: Tài khoản không được phép thực hiện thao tác
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { message: 'You do not have permission to perform this action.', code: 403 } }
+    NotFound:
+      description: Không tìm thấy tài nguyên trong phạm vi người dùng hiện tại
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { message: 'Not found.', code: 404 } }
+    Conflict:
+      description: Xung đột trạng thái hoặc lịch phòng
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { message: 'Phòng đã có người đặt trong khung giờ này.', code: 409 } }
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [message, code]
+          properties:
+            message: { type: string }
+            code: { type: integer, minimum: 400, maximum: 599 }
+    ReservationCreate:
+      type: object
+      required: [room_id, start_time, end_time]
+      properties:
+        room_id: { type: integer, minimum: 1 }
+        start_time: { type: string, format: date-time }
+        end_time: { type: string, format: date-time }
+        resources:
+          type: array
+          description: Thiết bị và số lượng muốn giữ cùng lượt đặt; trường này có thể bỏ qua.
+          items:
+            type: object
+            required: [resource_id, quantity]
+            properties:
+              resource_id: { type: integer, minimum: 1 }
+              quantity: { type: integer, minimum: 1 }
+    Reservation:
+      type: object
+      required: [id, room_id, room_name, start_time, end_time, status, created_at, resources]
+      properties:
+        id: { type: integer }
+        room_id: { type: integer }
+        room_name: { type: string }
+        start_time: { type: string, format: date-time }
+        end_time: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [CONFIRMED, CHECKED_IN, CANCELLED_EXPIRED, COMPLETED, CANCELLED]
+        created_at: { type: string, format: date-time }
+        resources:
+          type: array
+          items:
+            type: object
+            required: [resource_id, name, quantity]
+            properties:
+              resource_id: { type: integer }
+              name: { type: string }
+              quantity: { type: integer, minimum: 1 }
+    RoomAvailability:
+      type: object
+      required: [id, name, capacity, status, resources, slots]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        capacity: { type: integer }
+        status: { type: string, enum: [AVAILABLE, MAINTENANCE] }
+        resources:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareResource' }
+        slots:
+          type: array
+          items:
+            type: object
+            required: [start_time, end_time, status]
+            properties:
+              start_time: { type: string, format: date-time }
+              end_time: { type: string, format: date-time }
+              status: { type: string, enum: [AVAILABLE, BOOKED, MAINTENANCE, PAST] }
+    HardwareResource:
+      type: object
+      required: [id, room_id, room_name, name, category, total_quantity, operational_quantity, status, notes, updated_at]
+      properties:
+        id: { type: integer }
+        room_id: { type: integer }
+        room_name: { type: string }
+        name: { type: string }
+        category: { type: string }
+        total_quantity: { type: integer, minimum: 0 }
+        operational_quantity: { type: integer, minimum: 0 }
+        status: { type: string, enum: [AVAILABLE, MAINTENANCE] }
+        notes: { type: string }
+        updated_at: { type: string, format: date-time }
+        available_by_slot:
+          type: array
+          description: Số lượng còn lại cho từng slot trong response rooms/available.
+          items: { type: integer, minimum: 0 }
+    HardwareResourceWrite:
+      type: object
+      required: [room_id, name, category, total_quantity, operational_quantity, status]
+      properties:
+        room_id: { type: integer, minimum: 1 }
+        name: { type: string, maxLength: 100 }
+        category: { type: string, maxLength: 80 }
+        total_quantity: { type: integer, minimum: 0 }
+        operational_quantity: { type: integer, minimum: 0 }
+        status: { type: string, enum: [AVAILABLE, MAINTENANCE] }
+        notes: { type: string, maxLength: 255 }
+    HardwareResourcePatch:
+      type: object
+      properties:
+        room_id: { type: integer, minimum: 1 }
+        name: { type: string, maxLength: 100 }
+        category: { type: string, maxLength: 80 }
+        total_quantity: { type: integer, minimum: 0 }
+        operational_quantity: { type: integer, minimum: 0 }
+        status: { type: string, enum: [AVAILABLE, MAINTENANCE] }
+        notes: { type: string, maxLength: 255 }
+    Notification:
+      type: object
+      required: [id, reservation_id, kind, title, message, created_at, read_at]
+      properties:
+        id: { type: integer }
+        reservation_id: { type: integer }
+        kind:
+          type: string
+          enum: [BOOKING_CONFIRMED, BOOKING_CANCELLED, CHECKIN_SUCCESS, BOOKING_EXPIRED]
+        title: { type: string }
+        message: { type: string }
+        created_at: { type: string, format: date-time }
+        read_at: { type: [string, 'null'], format: date-time }
+    NotificationFeed:
+      type: object
+      required: [unread_count, poll_interval_seconds, notifications]
+      properties:
+        unread_count: { type: integer, minimum: 0 }
+        poll_interval_seconds: { type: integer, minimum: 1 }
+        notifications:
+          type: array
+          items: { $ref: '#/components/schemas/Notification' }
+    QRToken:
+      type: object
+      required: [token, expires_at, ttl_seconds]
+      properties:
+        token: { type: string }
+        expires_at: { type: string, format: date-time }
+        ttl_seconds: { type: integer, const: 30 }
+    AdminReport:
+      type: object
+      required: [from, to, room_occupancy, violations, operating_hours_per_day]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        operating_hours_per_day: { type: integer }
+        room_occupancy:
+          type: array
+          items:
+            type: object
+            required: [room_id, room_name, reservation_count, reserved_hours, available_hours, occupancy_rate]
+            properties:
+              room_id: { type: integer }
+              room_name: { type: string }
+              reservation_count: { type: integer }
+              reserved_hours: { type: number }
+              available_hours: { type: number }
+              occupancy_rate: { type: number, minimum: 0, maximum: 100 }
+        violations:
+          type: array
+          items:
+            type: object
+            required: [user_id, username, violation_count]
+            properties:
+              user_id: { type: integer }
+              username: { type: string }
+              violation_count: { type: integer }
